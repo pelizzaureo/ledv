@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coletor de dados — Região Sul (OpenStreetMap) v3</title>
+<style>
+  :root { --bg:#0b1118; --card:#121b25; --b:#223042; --ink:#e9eef4; --ink2:#a8b4c2; --g:#22c55e; --r:#f87171; --y:#fbbf24; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 780px; margin: 0 auto; padding: 28px 18px 60px; }
+  h1 { font-size: 23px; margin: 0 0 6px; } p { color: var(--ink2); margin: 6px 0; }
+  .card { background:var(--card); border:1px solid var(--b); border-radius:16px; padding:18px; margin-top:16px; }
+  ol { color:var(--ink2); padding-left:20px; margin:8px 0 0; } li { margin:5px 0; } b.k { color:var(--ink); }
+  button { font:inherit; font-weight:700; border:0; border-radius:10px; padding:12px 16px; cursor:pointer; background:var(--g); color:#04130a; }
+  button.ghost { background:#1e2b39; color:var(--ink); } button.red { background:#3a1d22; color:var(--r); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .bar { height:14px; border-radius:10px; background:#1e2b39; overflow:hidden; margin:10px 0 6px; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#4ade80,#16a34a); transition:width .3s; }
+  .stats { display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:var(--ink2); } .stats b { color:var(--ink); }
+  .grid { display:grid; grid-template-columns:repeat(13, 1fr); gap:3px; margin-top:12px; }
+  .grid span { aspect-ratio:1; border-radius:3px; background:#1e2b39; } .grid .ok { background:var(--g); } .grid .run { background:var(--y); } .grid .err { background:var(--r); }
+  pre { background:#070b10; border:1px solid var(--b); border-radius:10px; padding:12px; font:12px/1.5 Consolas, monospace; color:var(--ink2); max-height:240px; overflow:auto; white-space:pre-wrap; }
+  .ok-msg { color:var(--g); font-weight:700; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🛣️ Coletor de dados — Região Sul <small style="color:var(--ink2);font-size:14px">v3</small></h1>
+  <p>Baixa do <b>OpenStreetMap</b> todas as rodovias com numeração federal (BR) e estadual (PR, SC, ERS/RS…) e as cidades do <b>Paraná, Santa Catarina e Rio Grande do Sul</b>.</p>
+  <p>Agora a consulta é feita em <b>78 blocos pequenos</b> (1° × 1°), um de cada vez, alternando servidores. Se um bloco falhar, ele é tentado de novo ou dividido em partes menores. <b>O progresso fica salvo neste navegador:</b> se fechar a página, é só abrir de novo e clicar em Continuar.</p>
+
+  <div class="card">
+    <b>Como usar</b>
+    <ol>
+      <li>Prefira o <b class="k">computador</b> (no celular a página pode ser pausada em segundo plano).</li>
+      <li>Clique em <b class="k">Iniciar / Continuar</b> e deixe a página aberta (leva de 10 a 30 minutos, conforme os servidores).</li>
+      <li>Quando chegar a 100%, o arquivo <b class="k">osm-sul.json.gz</b> é baixado sozinho. Anexe-o na conversa com o Claude.</li>
+      <li>Se parar com blocos em vermelho, clique em <b class="k">Iniciar / Continuar</b> de novo mais tarde. Se quiser, use <b class="k">Baixar o que já tem</b> e anexe o arquivo parcial.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <div class="stats"><span>Blocos: <b id="nDone">0</b>/<b id="nTot">0</b></span><span>Vias: <b id="nWays">0</b></span><span>Cidades/vilas: <b id="nPlaces">0</b></span><span>Recebido: <b id="nMB">0</b> MB</span><span id="eta"></span></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="grid" id="grid" title="cada quadrado é um bloco de 1° × 1°"></div>
+    <div class="row">
+      <button id="start">Iniciar / Continuar</button>
+      <button class="ghost" id="pause" disabled>Pausar</button>
+      <button class="ghost" id="save" disabled>Baixar o que já tem</button>
+      <button class="red" id="reset">Recomeçar do zero</button>
+    </div>
+    <p id="final"></p>
+  </div>
+  <div class="card"><b>Registro</b><pre id="log">Pronto.</pre></div>
+  <p style="font-size:12px">Dados © colaboradores do OpenStreetMap (ODbL). Consulta feita do seu navegador para servidores públicos da Overpass API.</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  const TILES = [[-23.0, -54.0, -22.0, -53.0], [-23.0, -53.0, -22.0, -52.0], [-23.0, -52.0, -22.0, -51.0], [-23.0, -51.0, -22.0, -50.0], [-23.0, -50.0, -22.0, -49.0], [-24.0, -55.0, -23.0, -54.0], [-24.0, -54.0, -23.0, -53.0], [-24.0, -53.0, -23.0, -52.0], [-24.0, -52.0, -23.0, -51.0], [-24.0, -51.0, -23.0, -50.0], [-24.0, -50.0, -23.0, -49.0], [-25.0, -55.0, -24.0, -54.0], [-25.0, -54.0, -24.0, -53.0], [-25.0, -53.0, -24.0, -52.0], [-25.0, -52.0, -24.0, -51.0], [-25.0, -51.0, -24.0, -50.0], [-25.0, -50.0, -24.0, -49.0], [-25.0, -49.0, -24.0, -48.0], [-26.0, -55.0, -25.0, -54.0], [-26.0, -54.0, -25.0, -53.0], [-26.0, -53.0, -25.0, -52.0], [-26.0, -52.0, -25.0, -51.0], [-26.0, -51.0, -25.0, -50.0], [-26.0, -50.0, -25.0, -49.0], [-26.0, -49.0, -25.0, -48.0], [-26.0, -48.0, -25.0, -47.0], [-27.0, -54.0, -26.0, -53.0], [-27.0, -53.0, -26.0, -52.0], [-27.0, -52.0, -26.0, -51.0], [-27.0, -51.0, -26.0, -50.0], [-27.0, -50.0, -26.0, -49.0], [-27.0, -49.0, -26.0, -48.0], [-28.0, -56.0, -27.0, -55.0], [-28.0, -55.0, -27.0, -54.0], [-28.0, -54.0, -27.0, -53.0], [-28.0, -53.0, -27.0, -52.0], [-28.0, -52.0, -27.0, -51.0], [-28.0, -51.0, -27.0, -50.0], [-28.0, -50.0, -27.0, -49.0], [-28.0, -49.0, -27.0, -48.0], [-29.0, -57.0, -28.0, -56.0], [-29.0, -56.0, -28.0, -55.0], [-29.0, -55.0, -28.0, -54.0], [-29.0, -54.0, -28.0, -53.0], [-29.0, -53.0, -28.0, -52.0], [-29.0, -52.0, -28.0, -51.0], [-29.0, -51.0, -28.0, -50.0], [-29.0, -50.0, -28.0, -49.0], [-29.0, -49.0, -28.0, -48.0], [-30.0, -58.0, -29.0, -57.0], [-30.0, -57.0, -29.0, -56.0], [-30.0, -56.0, -29.0, -55.0], [-30.0, -55.0, -29.0, -54.0], [-30.0, -54.0, -29.0, -53.0], [-30.0, -53.0, -29.0, -52.0], [-30.0, -52.0, -29.0, -51.0], [-30.0, -51.0, -29.0, -50.0], [-30.0, -50.0, -29.0, -49.0], [-31.0, -58.0, -30.0, -57.0], [-31.0, -57.0, -30.0, -56.0], [-31.0, -56.0, -30.0, -55.0], [-31.0, -55.0, -30.0, -54.0], [-31.0, -54.0, -30.0, -53.0], [-31.0, -53.0, -30.0, -52.0], [-31.0, -52.0, -30.0, -51.0], [-31.0, -51.0, -30.0, -50.0], [-32.0, -57.0, -31.0, -56.0], [-32.0, -56.0, -31.0, -55.0], [-32.0, -55.0, -31.0, -54.0], [-32.0, -54.0, -31.0, -53.0], [-32.0, -53.0, -31.0, -52.0], [-32.0, -52.0, -31.0, -51.0], [-32.0, -51.0, -31.0, -50.0], [-33.0, -54.0, -32.0, -53.0], [-33.0, -53.0, -32.0, -52.0], [-33.0, -52.0, -32.0, -51.0], [-34.0, -54.0, -33.0, -53.0], [-34.0, -53.0, -33.0, -52.0]];   // [sul, oeste, norte, leste]
+  const ENDPOINTS = [
+    'https://overpass-api.de/api/interpreter',
+    'https://lz4.overpass-api.de/api/interpreter',
+    'https://z.overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+  ];
+  const score = new Map();   // endpoint -> {ok, fail}: os que respondem melhor são preferidos
+  const REF = '(^|;) *(BR|PR|PRC|PRT|SC|SCT|SCD|SCH|SCL|RS|ERS|RSC|VRS) *-? *[0-9]';
+  const HW = '_link$|^(construction|proposed|abandoned|razed|platform|footway|cycleway|path|steps|bridleway|corridor|raceway|bus_guideway|service|pedestrian|elevator)$';
+  const q = (b) => `[out:json][timeout:170];
+(
+  way["highway"]["ref"]["highway"!~"${HW}"]["ref"~"${REF}"](${b.join(',')});
+  node["place"~"^(city|town|village)$"](${b.join(',')});
+);
+out tags geom qt;`;
+
+  const $ = (s) => document.querySelector(s);
+  const log = (m) => { const el = $('#log'); el.textContent += '\n' + new Date().toLocaleTimeString('pt-BR') + '  ' + m; el.scrollTop = el.scrollHeight; };
+  const key = (b) => b.join('_');
+
+  /* ---------- IndexedDB (progresso salvo) */
+  let db;
+  const idb = () => new Promise((res, rej) => {
+    const r = indexedDB.open('eqp-coletor-sul', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('tiles', { keyPath: 'k' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = (mode, fn) => new Promise((res, rej) => { const t = db.transaction('tiles', mode); const st = t.objectStore('tiles'); const out = fn(st); t.oncomplete = () => res(out && out.result !== undefined ? out.result : out); t.onerror = () => rej(t.error); });
+  const mem = new Map();   // usado quando o navegador não permite IndexedDB
+  const putTile = (rec) => (db ? tx('readwrite', (s) => s.put(rec)) : (mem.set(rec.k, rec), Promise.resolve()));
+  const allTiles = () => (db ? new Promise((res, rej) => { const t = db.transaction('tiles').objectStore('tiles').getAll(); t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error); }) : Promise.resolve([...mem.values()]));
+  const clearAll = () => (db ? tx('readwrite', (s) => s.clear()) : (mem.clear(), Promise.resolve()));
+
+  /* ---------- estado */
+  let queue = [], done = new Map(), running = false, active = 0, stats = { ways: 0, places: 0, bytes: 0 }, t0 = 0, okCount0 = 0;
+  const cool = new Map();   // endpoint -> horário em que pode ser usado de novo
+  let epIdx = 0;
+  const cells = new Map();
+
+  function drawGrid() {
+    $('#grid').innerHTML = TILES.map((b) => `<span id="c-${key(b)}"></span>`).join('');
+    TILES.forEach((b) => cells.set(key(b), document.getElementById('c-' + key(b))));
+  }
+  function mark(b, cls) { const top = TILES.find((t) => b[0] >= t[0] && b[1] >= t[1] && b[2] <= t[2] && b[3] <= t[3]); const c = top && cells.get(key(top)); if (c) c.className = cls; }
+  const quads = (b) => { const [s, w, n, e] = b, ms = (s + n) / 2, me = (w + e) / 2; return [[s, w, ms, me], [s, me, ms, e], [ms, w, n, me], [ms, me, n, e]]; };
+  function covered(b, depth) {   // baixado direto ou pelas 4 partes menores
+    if (done.has(key(b))) return true;
+    return depth < 2 && quads(b).every((q) => covered(q, depth + 1));
+  }
+  const topDone = (t) => covered(t, 0);
+  function refresh() {
+    const nd = TILES.filter(topDone).length;
+    $('#nDone').textContent = nd; $('#nTot').textContent = TILES.length;
+    $('#nWays').textContent = stats.ways.toLocaleString('pt-BR'); $('#nPlaces').textContent = stats.places.toLocaleString('pt-BR');
+    $('#nMB').textContent = (stats.bytes / 1048576).toFixed(1).replace('.', ',');
+    $('#bar').style.width = (nd / TILES.length * 100).toFixed(1) + '%';
+    TILES.forEach((t) => { if (topDone(t)) mark(t, 'ok'); });
+    $('#save').disabled = done.size === 0;
+    if (running && t0 && nd > okCount0) {
+      const per = (Date.now() - t0) / (nd - okCount0), left = (TILES.length - nd) * per / 60000;
+      $('#eta').textContent = left > 0.5 ? `≈ ${Math.ceil(left)} min restantes` : '';
+    }
+    return nd;
+  }
+
+  function pickEndpoint() {
+    const now = Date.now();
+    const free = ENDPOINTS.filter((ep) => (cool.get(ep) || 0) <= now && !busyEp.has(ep));
+    if (!free.length) return null;
+    const val = (ep) => { const s = score.get(ep) || { ok: 0, fail: 0 }; return (s.ok + 1) / (s.ok + s.fail + 2) + Math.random() * 0.15; };
+    return free.sort((a, b) => val(b) - val(a))[0];
+  }
+  const busyEp = new Set();
+  const note = (ep, ok) => { const s = score.get(ep) || { ok: 0, fail: 0 }; ok ? s.ok++ : s.fail++; score.set(ep, s); };
+
+  async function fetchTile(job, ep) {
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 200000);
+    try {
+      const res = await fetch(ep, { cache: 'no-store', method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q(job.b)), signal: ctl.signal });
+      if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
+      const text = await res.text();
+      const json = JSON.parse(text);
+      if (json.remark && /runtime error|timeout|out of memory|too many/i.test(json.remark)) { const e = new Error('servidor: ' + json.remark.slice(0, 120)); e.heavy = true; throw e; }
+      return { json, bytes: text.length };
+    } catch (e) {
+      if (e.name === 'AbortError') { const t = new Error('tempo esgotado'); t.heavy = true; throw t; }
+      throw e;
+    }
+    finally { clearTimeout(to); }
+  }
+
+  function split(job) {
+    return quads(job.b).map((b) => ({ b, parent: job.parent || key(job.b), area: job.area / 4, tries: 0, depth: job.depth + 1 }));
+  }
+  function anyDone(b, depth) { return done.has(key(b)) || (depth < 2 && quads(b).some((q) => anyDone(q, depth + 1))); }
+  function pending(b, depth, out) {   // partes que ainda faltam de um bloco
+    if (covered(b, depth)) return;
+    if (depth < 2 && quads(b).some((q) => anyDone(q, depth + 1))) quads(b).forEach((q) => pending(q, depth + 1, out));
+    else out.push({ b, area: 1 / Math.pow(4, depth), tries: 0, depth });
+  }
+
+  async function worker(id) {
+    while (running) {
+      const job = queue.shift();
+      if (!job) { if (active === 0) break; await sleep(1000); continue; }
+      let ep = pickEndpoint();
+      while (!ep && running) { await sleep(3000); ep = pickEndpoint(); }
+      if (!running) { queue.unshift(job); break; }
+      active++; mark(job.b, 'run'); busyEp.add(ep);
+      const host = new URL(ep).host;
+      try {
+        const { json, bytes } = await fetchTile(job, ep);
+        const ways = json.elements.filter((e) => e.type === 'way').length, places = json.elements.length - ways;
+        const rec = { k: key(job.b), b: job.b, parent: job.parent || null, area: job.area, elements: json.elements, ts: (json.osm3s || {}).timestamp_osm_base || '' };
+        await putTile(rec); done.set(rec.k, rec); note(ep, true);
+        stats.ways += ways; stats.places += places; stats.bytes += bytes;
+        log(`bloco ${job.b.join(', ')}: ${ways} vias, ${places} lugares (${host})`);
+      } catch (e) {
+        job.tries++; note(ep, false);
+        // 504 / tempo esgotado = bloco pesado (vale dividir); 502, 429, rede = servidor indisponível (só tentar de novo)
+        const heavy = e.status === 504 || e.heavy;
+        if (heavy) job.heavy = (job.heavy || 0) + 1;
+        const wait = e.status === 429 ? 60000 : heavy ? 30000 : e.status === 502 || e.status === 503 ? 8000 : 20000;
+        cool.set(ep, Date.now() + (window.__fast ? 50 : wait));
+        log(`bloco ${job.b.join(', ')}: ${host} falhou — ${e.message}`);
+        if ((job.heavy || 0) >= 2 && job.depth < 2) { log(`  → bloco pesado: dividindo em 4 partes menores`); queue.push(...split(job)); }
+        else if (job.tries >= 14) { mark(job.b, 'err'); failed.push(job); log(`  → desisti deste bloco por agora (clique em "Iniciar / Continuar" mais tarde)`); }
+        else { queue.push(job); mark(job.b, ''); }
+        await sleep(window.__fast ? 10 : 1500);
+      } finally { active--; busyEp.delete(ep); refresh(); }
+      await sleep(window.__fast ? 10 : 1200);
+    }
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let failed = [];
+
+  async function start() {
+    if (running) return;
+    running = true; failed = [];
+    $('#start').disabled = true; $('#pause').disabled = false; $('#final').textContent = '';
+    // fila: blocos principais ainda não concluídos
+    queue = [];
+    for (const t of TILES) pending(t, 0, queue);   // retoma só o que falta
+    okCount0 = refresh(); t0 = Date.now();
+    log(`Iniciando: ${queue.length} blocos na fila.`);
+    await Promise.all([worker(1), worker(2)]);
+    running = false; $('#start').disabled = false; $('#pause').disabled = true;
+    const nd = refresh();
+    if (nd === TILES.length) { log('Todos os blocos baixados! Gerando o arquivo…'); await saveFile(); }
+    else if (failed.length || queue.length) {
+      $('#final').innerHTML = `${TILES.length - nd} bloco(s) ainda faltam. Clique em <b>Iniciar / Continuar</b> mais tarde, ou em <b>Baixar o que já tem</b>.`;
+    }
+  }
+
+  async function saveFile() {
+    const recs = await allTiles();
+    const seen = new Set(), elements = []; let ts = '';
+    for (const r of recs) {
+      if (r.ts > ts) ts = r.ts;
+      for (const e of r.elements) { const k = e.type[0] + e.id; if (!seen.has(k)) { seen.add(k); elements.push(e); } }
+    }
+    const nd = TILES.filter(topDone).length;
+    const out = JSON.stringify({ gerador: 'coletar-dados-sul v2', completo: nd === TILES.length, blocos: nd, totalBlocos: TILES.length, osm3s: { timestamp_osm_base: ts }, elements });
+    let blob = new Blob([out], { type: 'application/json' }), ext = '.json';
+    if ('CompressionStream' in window) { blob = await new Response(new Blob([out]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); ext = '.json.gz'; }
+    const name = (nd === TILES.length ? 'osm-sul' : `osm-sul-parcial-${nd}de${TILES.length}`) + ext;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+    $('#final').innerHTML = `<span class="ok-msg">✓ ${name} salvo (${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB, ${elements.length.toLocaleString('pt-BR')} elementos).</span> Anexe-o na conversa com o Claude.`;
+    log(`Arquivo ${name} gerado.`);
+  }
+
+  $('#start').onclick = start;
+  $('#pause').onclick = () => { running = false; $('#pause').disabled = true; log('Pausando depois dos blocos em andamento…'); };
+  $('#save').onclick = saveFile;
+  $('#reset').onclick = async () => { if (!confirm('Apagar todo o progresso salvo e recomeçar?')) return; running = false; await clearAll(); done.clear(); stats = { ways: 0, places: 0, bytes: 0 }; drawGrid(); refresh(); log('Progresso apagado.'); };
+
+  (async () => {
+    drawGrid();
+    try { db = await idb(); } catch (e) { log('Aviso: este navegador não permite salvar o progresso (modo anônimo?). Mantenha a página aberta.'); db = null; }
+    if (db) {
+      const recs = await allTiles();
+      recs.forEach((r) => { done.set(r.k, r); const w = r.elements.filter((e) => e.type === 'way').length; stats.ways += w; stats.places += r.elements.length - w; });
+      if (recs.length) log(`Progresso recuperado: ${recs.length} bloco(s) já baixados.`);
+    } else {
+      // sem IndexedDB: guarda só em memória
+      window.__mem = [];
+    }
+    refresh();
+  })();
+})();
+</script>
+</body>
+</html>

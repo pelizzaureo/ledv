@@ -1,0 +1,2 @@
+Firebase JavaScript SDK 13.4.0 (compat), licença Apache-2.0.
+Origem: pacote npm "firebase". Carregado só quando js/firebase-config.js está preenchido.

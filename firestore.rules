@@ -1,0 +1,30 @@
+rules_version = '2';
+// Regras do LEDV — cole no Firebase: Firestore Database > Regras > Publicar.
+// Só os e-mails da lista entram. Para incluir um amigo, acrescente o e-mail
+// dele (minúsculo, entre aspas, separado por vírgula) e publique de novo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function convidado() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'seu.email@gmail.com',
+          'amigo1@gmail.com',
+          'amigo2@gmail.com'
+        ];
+    }
+
+    // resumo de cada piloto (ranking): todos da turma leem, cada um grava o seu
+    match /pilotos/{uid} {
+      allow read: if convidado();
+      allow write: if convidado() && request.auth.uid == uid;
+    }
+
+    // trechos marcados de cada piloto (mapas)
+    match /rotas/{uid} {
+      allow read: if convidado();
+      allow write: if convidado() && request.auth.uid == uid;
+    }
+  }
+}

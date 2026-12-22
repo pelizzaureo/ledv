@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Longa Estrada da Vida · LEDV</title>
+<meta name="description" content="Longa Estrada da Vida (LEDV): o mapa das rodovias que você e a turma já percorreram.">
+<meta name="application-name" content="LEDV">
+<meta name="apple-mobile-web-app-title" content="LEDV">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b1118">
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+<script>
+  /* Aplica o tema antes de pintar a tela (evita "piscar" claro/escuro) */
+  (function () {
+    try {
+      var s = JSON.parse(localStorage.getItem('eqp.v1') || '{}');
+      var t = (s.settings && s.settings.theme) || 'dark';
+      if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+
+<!-- ============================================================ ÍCONES SVG
+     Sprite inline: funciona via file:// (sprites externos são bloqueados). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 512 512"><g transform="translate(256 256) scale(1.04) translate(-256 -256)"><defs><clipPath id="ledvClip"><path d="M76.8 46.0 H435.2 Q444.0 46.0 444.0 54.8 V261.5 C444.0 384.9 350.0 436.6 256.0 460.5 C162.0 436.6 68.0 384.9 68.0 261.5 V54.8 Q68.0 46.0 76.8 46.0 Z"/></clipPath></defs><path d="M68.0 24.0 H444.0 Q466.0 24.0 466.0 46.0 V265.3 C466.0 403.4 361.0 461.3 256.0 488.0 C151.0 461.3 46.0 403.4 46.0 265.3 V46.0 Q46.0 24.0 68.0 24.0 Z" fill="#F6B91A"/><g clip-path="url(#ledvClip)"><rect x="0" y="0" width="512" height="512" fill="#18212C"/><circle cx="256" cy="283.84000000000003" r="71.4" fill="#FF7A2F"/><circle cx="256" cy="283.84000000000003" r="51.4" fill="#FFA351"/><path d="M-104.4 283.84000000000003 L18.2 201.7 L86.6 239.6 L147.9 189.6 L238.0 271.0 L256.0 283.84000000000003 Z" fill="#2B3A4D"/><path d="M616.4 283.84000000000003 L479.4 212.4 L414.6 180.3 L342.5 233.9 L277.6 268.1 L256.0 283.84000000000003 Z" fill="#33465C"/><rect x="-344" y="283.84000000000003" width="1200" height="404.15999999999997" fill="#18212C"/><path d="M252 283.84000000000003 L260 283.84000000000003 L394.6 488 L117.4 488 Z" fill="#243142"/><path d="M252 283.84000000000003 L117.4 488" stroke="#F7F4EC" stroke-width="6.2" stroke-linecap="round" fill="none"/><path d="M260 283.84000000000003 L394.6 488" stroke="#F7F4EC" stroke-width="6.2" stroke-linecap="round" fill="none"/><path d="M254.0 284.1 L258.0 284.1 L258.2 287.3 L253.8 287.3 Z" fill="#F6B91A"/><path d="M253.5 294.3 L258.5 294.3 L258.9 303.2 L253.1 303.2 Z" fill="#F6B91A"/><path d="M252.5 316.0 L259.5 316.0 L260.2 329.8 L251.8 329.8 Z" fill="#F6B91A"/><path d="M251.0 347.9 L261.0 347.9 L261.9 366.1 L250.1 366.1 Z" fill="#F6B91A"/><path d="M249.0 389.0 L263.0 389.0 L264.1 411.4 L247.9 411.4 Z" fill="#F6B91A"/><path d="M246.6 438.9 L265.4 438.9 L266.6 465.3 L245.4 465.3 Z" fill="#F6B91A"/></g></g></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c2 .6 3.2 2.3 3.5 5.2"/></symbol>
+    <symbol id="i-google" viewBox="0 0 24 24"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4z" fill="#4285F4" stroke="none"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853" stroke="none"/><path d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14z" fill="#FBBC05" stroke="none"/><path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z" fill="#EA4335" stroke="none"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></symbol>
+    <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V7M17 16v-8"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></symbol>
+    <symbol id="i-medal" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 8 5-3 5 3-1.5-8"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3"/><path d="M18 14v7M15 18l3 3 3-3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="M18.4 2.6a2 2 0 0 1 2.8 2.8L11 15.6 8.4 13z"/><path d="M8 14c-2 0-3.5 1.5-3.5 3.5 0 1.4-1 2.5-2.5 2.5 1 1.2 2.6 2 4.5 2 2.8 0 5-2.2 5-5"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+    <symbol id="i-range" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h9"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.1 7-12a7 7 0 0 0-14 0c0 5.9 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  </defs>
+</svg>
+
+<div id="app" class="app">
+
+  <!-- ============================================================ TOPO -->
+  <header class="topbar">
+    <a class="brand" href="#map" data-view="map" aria-label="Longa Estrada da Vida — início">
+      <svg class="brand-logo"><use href="#i-logo"/></svg>
+      <span class="brand-text"><strong>Longa Estrada da Vida</strong><small id="brandSub">carregando…</small></span>
+    </a>
+    <nav class="tabs" role="tablist" aria-label="Seções">
+      <button class="tab active" data-view="map" role="tab"><svg><use href="#i-map"/></svg><span>Mapa</span></button>
+      <button class="tab" data-view="turma" role="tab"><svg><use href="#i-users"/></svg><span>Turma</span></button>
+      <button class="tab" data-view="dashboard" role="tab"><svg><use href="#i-dashboard"/></svg><span>Dashboard</span></button>
+      <button class="tab" data-view="stats" role="tab"><svg><use href="#i-chart"/></svg><span>Estatísticas</span></button>
+      <button class="tab" data-view="achievements" role="tab"><svg><use href="#i-trophy"/></svg><span>Conquistas</span><b class="tab-badge" id="achBadge" hidden></b></button>
+      <button class="tab" data-view="progress" role="tab"><svg><use href="#i-medal"/></svg><span>Meu Progresso</span></button>
+      <button class="tab" data-view="export" role="tab"><svg><use href="#i-export"/></svg><span>Exportar</span></button>
+    </nav>
+    <div class="top-actions">
+      <span class="save-pill" id="savePill" title="Salvamento automático no navegador"><i></i><span>Salvo</span></span>
+      <button class="icon-btn" id="themeBtn" title="Alternar tema claro/escuro" aria-label="Alternar tema"><svg><use href="#i-moon"/></svg></button>
+    </div>
+  </header>
+
+  <main class="views">
+
+    <!-- ============================================================ MAPA -->
+    <section class="view active" id="view-map" data-view="map">
+      <div id="map" class="map" aria-label="Mapa das rodovias"></div>
+
+      <!-- resumo flutuante -->
+      <div class="hud hud-summary glass" id="hudSummary">
+        <div class="ring-sm" id="hudRing"></div>
+        <div class="hud-text">
+          <div class="hud-kpi"><b id="hudKm">0</b><span> / <span id="hudTotal">0</span> km</span></div>
+          <div class="hud-sub" id="hudSub">Cobertura geral</div>
+        </div>
+      </div>
+
+      <!-- busca -->
+      <div class="hud hud-search glass">
+        <svg><use href="#i-search"/></svg>
+        <input id="roadSearch" type="search" placeholder="Buscar rodovia (ex.: BR-277)" autocomplete="off" aria-label="Buscar rodovia">
+        <div class="search-results" id="searchResults" role="listbox" hidden></div>
+      </div>
+
+      <!-- ferramentas do mapa -->
+      <div class="hud hud-tools">
+        <button class="icon-btn glass" id="layersBtn" title="Camadas e mapa base"><svg><use href="#i-layers"/></svg></button>
+        <button class="icon-btn glass" id="fitBtn" title="Enquadrar estados ativos"><svg><use href="#i-fit"/></svg></button>
+        <div class="layers-pop glass" id="layersPop" hidden>
+          <h4>Mapa base</h4>
+          <label class="radio"><input type="radio" name="basemap" value="offline"> Offline (vetorial)</label>
+          <label class="radio"><input type="radio" name="basemap" value="carto"> CARTO (online)</label>
+          <label class="radio"><input type="radio" name="basemap" value="osm"> OpenStreetMap (online)</label>
+          <h4>Exibir</h4>
+          <label class="check"><input type="checkbox" id="optUnmonitored"> Rodovias não monitoradas</label>
+          <label class="check"><input type="checkbox" id="optShields"> Placas das rodovias</label>
+          <label class="check"><input type="checkbox" id="optCities"> Cidades</label>
+          <label class="check"><input type="checkbox" id="optMunis"> Divisas municipais</label>
+          <p class="muted tiny">Mapas online exigem internet; o offline funciona sempre.</p>
+        </div>
+      </div>
+
+      <!-- legenda -->
+      <div class="hud hud-legend glass" aria-label="Legenda">
+        <span><i class="lgd lgd-done"></i>Percorrido</span>
+        <span><i class="lgd lgd-todo"></i>Não percorrido</span>
+        <span class="lgd-opt"><i class="lgd lgd-off"></i>Não monitorada</span>
+      </div>
+
+      <!-- banner do modo -->
+      <div class="mode-banner" id="modeBanner" hidden>
+        <div class="mode-icon"><svg><use href="#i-brush"/></svg></div>
+        <div class="mode-text"><strong id="modeTitle">Já Passei Aqui</strong><span id="modeHint">Clique ou arraste sobre as rodovias para marcar. Em um trecho verde, desmarca.</span></div>
+        <button class="btn btn-ghost sm" id="undoBtn" title="Desfazer (Ctrl+Z)"><svg><use href="#i-undo"/></svg><span>Desfazer</span></button>
+        <button class="btn btn-light sm" id="modeDoneBtn"><svg><use href="#i-check"/></svg><span>Concluir</span></button>
+      </div>
+
+      <!-- botão principal -->
+      <button class="fab" id="paintBtn" aria-pressed="false">
+        <svg><use href="#i-brush"/></svg><span>Já Passei Aqui</span>
+      </button>
+
+      <!-- painel lateral -->
+      <aside class="panel glass" id="panel" aria-label="Rodovias">
+        <button class="panel-grip" id="panelGrip" aria-label="Expandir painel"><i></i></button>
+        <button class="panel-toggle" id="panelToggle" title="Recolher painel" aria-label="Recolher painel"><svg><use href="#i-chev-right"/></svg></button>
+        <div class="panel-body" id="panelBody"></div>
+      </aside>
+    </section>
+
+    <!-- ============================================================ DASHBOARD -->
+    <section class="view scroll" id="view-dashboard" data-view="dashboard">
+      <div class="page">
+        <header class="page-head">
+          <div><h1>Dashboard</h1><p class="muted" id="dashScope">Cobertura calculada por quilômetro percorrido</p></div>
+          <button class="btn btn-primary" data-goto="map"><svg><use href="#i-brush"/></svg><span>Marcar trechos</span></button>
+        </header>
+        <div class="dash-hero card" id="dashHero"></div>
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="grid-2">
+          <div class="card"><h3>Progresso por rodovia</h3><p class="muted small">Rodovias monitoradas, maior cobertura primeiro. Passe o mouse para detalhes.</p><div id="dashRoads" class="bars"></div></div>
+          <div class="card"><h3>Atividade recente</h3><div id="dashActivity" class="activity"></div>
+            <h3 class="mt">Próximas conquistas</h3><div id="dashNextAch" class="next-ach"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ ESTATÍSTICAS -->
+    <section class="view scroll" id="view-stats" data-view="stats">
+      <div class="page">
+        <header class="page-head"><div><h1>Estatísticas</h1><p class="muted">Cobertura por estado, ranking e rodovias concluídas</p></div></header>
+        <div class="card"><h3>Cobertura por estado</h3><div id="statsStates"></div></div>
+        <div class="grid-2">
+          <div class="card"><h3>Ranking de rodovias</h3><p class="muted small">Ordenado por % de cobertura (empate: mais km percorridos)</p><ol id="statsRanking" class="ranking"></ol></div>
+          <div class="card"><h3>Rodovias completadas</h3><div id="statsCompleted"></div></div>
+        </div>
+        <div class="card"><h3>Todas as rodovias</h3>
+          <div class="table-tools"><input type="search" id="statsFilter" placeholder="Filtrar…"><select id="statsType"><option value="">Todos os tipos</option><option value="federal">Federais</option><option value="estadual">Estaduais</option></select></div>
+          <div class="table-wrap"><table class="table" id="statsTable"></table></div>
+          <div class="table-more" id="statsMore"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ CONQUISTAS -->
+    <section class="view scroll" id="view-achievements" data-view="achievements">
+      <div class="page">
+        <header class="page-head"><div><h1>Conquistas</h1><p class="muted" id="achSummary"></p></div></header>
+        <div class="ach-progress card" id="achProgress"></div>
+        <div class="ach-grid" id="achGrid"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ TURMA -->
+    <section class="view scroll" id="view-turma" data-view="turma">
+      <div class="page">
+        <header class="page-head"><div><h1>Turma</h1><p class="muted" id="turmaSub">As rotas de todo mundo, num mapa só</p></div></header>
+        <div id="turmaBody"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ MEU PROGRESSO -->
+    <section class="view scroll" id="view-progress" data-view="progress">
+      <div class="page">
+        <header class="page-head"><div><h1>Meu Progresso</h1><p class="muted">Seu cartão de explorador, pronto para compartilhar</p></div></header>
+        <div class="progress-layout">
+          <div class="player-card" id="playerCard"></div>
+          <div class="card share-card">
+            <h3>Exportar imagem</h3>
+            <p class="muted small">PNG com mapa, cobertura, quilometragem, rodovias completadas e ranking.</p>
+            <div class="seg-control" id="fmtControl" role="radiogroup">
+              <button data-fmt="story" class="active" role="radio">Story 9:16<small>Instagram · WhatsApp Status</small></button>
+              <button data-fmt="square" role="radio">Quadrado 1:1<small>WhatsApp · Feed</small></button>
+              <button data-fmt="linkedin" role="radio">Paisagem<small>LinkedIn 1200×627</small></button>
+            </div>
+            <div class="share-preview"><canvas id="sharePreview"></canvas></div>
+            <div class="row gap">
+              <button class="btn btn-primary" id="downloadCardBtn"><svg><use href="#i-download"/></svg><span>Baixar Card</span></button>
+              <button class="btn btn-ghost" id="shareCardBtn" hidden><svg><use href="#i-share"/></svg><span>Compartilhar</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ EXPORTAR -->
+    <section class="view scroll" id="view-export" data-view="export">
+      <div class="page">
+        <header class="page-head"><div><h1>Exportar &amp; Dados</h1><p class="muted">Backup, restauração, estados e rodovias estaduais</p></div></header>
+        <div class="grid-3">
+          <div class="card action-card">
+            <div class="action-icon ok"><svg><use href="#i-download"/></svg></div>
+            <h3>Exportar JSON</h3><p class="muted small">Backup completo: trechos marcados com datas, conquistas, preferências e rodovias importadas.</p>
+            <button class="btn btn-primary" id="exportBtn"><span>Baixar backup</span></button>
+          </div>
+          <div class="card action-card">
+            <div class="action-icon info"><svg><use href="#i-upload"/></svg></div>
+            <h3>Importar JSON</h3><p class="muted small">Restaura um backup. Você escolhe entre substituir tudo ou mesclar com o progresso atual.</p>
+            <input type="file" id="importFile" accept=".json,application/json" hidden>
+            <button class="btn btn-ghost" id="importBtn"><span>Escolher arquivo…</span></button>
+          </div>
+          <div class="card action-card">
+            <div class="action-icon danger"><svg><use href="#i-trash"/></svg></div>
+            <h3>Resetar dados</h3><p class="muted small">Apaga todo o progresso deste navegador. Pede confirmação. Exporte um backup antes.</p>
+            <button class="btn btn-danger" id="resetBtn"><span>Resetar…</span></button>
+          </div>
+        </div>
+        <div class="card"><h3>Estados</h3><p class="muted small">Cada estado é um arquivo de dados carregado sob demanda (lazy loading). Desligar um estado não apaga o que você marcou nele.</p><div id="statesList" class="states-list"></div></div>
+        <div class="card"><h3><svg class="h-ic"><use href="#i-globe"/></svg> Fontes e atualização dos dados</h3>
+          <div id="dataInfo"></div>
+        </div>
+        <div class="card"><h3>Armazenamento</h3><div id="storageInfo" class="muted small"></div></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- navegação inferior (celular) -->
+  <nav class="bottombar" aria-label="Seções">
+    <button data-view="map" class="active"><svg><use href="#i-map"/></svg><span>Mapa</span></button>
+    <button data-view="turma"><svg><use href="#i-users"/></svg><span>Turma</span></button>
+    <button data-view="dashboard"><svg><use href="#i-dashboard"/></svg><span>Painel</span></button>
+    <button data-view="stats"><svg><use href="#i-chart"/></svg><span>Stats</span></button>
+    <button data-view="achievements"><svg><use href="#i-trophy"/></svg><span>Troféus</span></button>
+    <button data-view="progress"><svg><use href="#i-medal"/></svg><span>Eu</span></button>
+    <button data-view="export"><svg><use href="#i-export"/></svg><span>Dados</span></button>
+  </nav>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="modal-backdrop" id="modal" hidden><div class="modal card" role="dialog" aria-modal="true" id="modalBox"></div></div>
+  <div class="tip" id="tip" hidden></div>
+  <div class="loading" id="loading"><svg class="brand-logo spin-soft"><use href="#i-logo"/></svg><span>Carregando rodovias…</span></div>
+</div>
+
+<!-- ============================================================ SCRIPTS
+     Ordem: biblioteca → núcleo → dados (manifesto e contornos) → módulos → app.
+     Os pacotes de cada estado (data/states/*.js) são carregados sob demanda. -->
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="js/core.js"></script>
+<script src="data/manifest.js"></script>
+<script src="data/base/brasil-ufs.js"></script>
+<script src="js/store.js"></script>
+<script src="js/data.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/map.js"></script>
+<script src="js/share.js"></script>
+<script src="js/osm.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/turma.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
